@@ -103,6 +103,31 @@ input[type=checkbox]{width:22px;height:22px;min-height:0}
 .yr .x{text-align:right;font-variant-numeric:tabular-nums}
 .yr .d{color:var(--mute);font-size:13px}
 select{font:16px Barlow,sans-serif;min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 6px}
+.hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ajuda{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:99px;border:2px solid #fff;background:transparent;color:#fff;cursor:pointer}
+.ajuda:focus-visible{outline:3px solid var(--warn)}
+.jund{background:var(--band2);border-top:0;padding:20px 0 22px}
+.acc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.acc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ac{background:var(--card);border-radius:10px;padding:12px 14px;border-top:4px solid var(--rain)}
+.ac[data-n="1"]{border-top-color:var(--warn)}.ac[data-n="2"]{border-top-color:var(--crit)}
+.ac .l{font-size:15px;color:var(--mute);font-weight:600}
+.ac .big{font-size:clamp(36px,6vw,52px);font-weight:700;margin:2px 0}
+.ac .big small{font-size:18px;color:var(--mute);margin-left:3px}
+.ac .s{font-size:14px;color:var(--mute)}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:2px solid var(--band);border-radius:99px;overflow:hidden}
+.seg button{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 16px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff}
+.ord{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.tour{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:50;width:min(560px,calc(100% - 24px));background:var(--card);color:var(--ink);border-radius:14px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);border-top:5px solid var(--warn)}
+.tour h3{font-size:22px;margin:2px 0 6px}
+.tour p{margin:0}
+.tbtn{display:flex;gap:8px;margin-top:12px;align-items:center}
+.tbtn .b{margin:0}.b.sec{background:var(--band2);color:var(--ink)}
+.tfechar{margin-left:auto;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--mute);font-size:20px;cursor:pointer}
+.tour-on{outline:4px solid var(--warn);outline-offset:4px;border-radius:10px;position:relative;z-index:40}
+body.touring::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:30;pointer-events:none}
 footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.barcell{width:auto}}
@@ -113,11 +138,17 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 <body>
 <header><div class="wrap">
   <div><h1>Chuvas e rios em Jundiaí</h1><p class="sub" id="sub">Carregando dados…</p></div>
-  <div class="chips" id="chips"></div>
+  <div class="hdr"><div class="chips" id="chips"></div><button class="ajuda" id="btnAjuda" type="button">? Como usar</button></div>
 </div></header>
 <div class="banner" id="banner" hidden><div class="wrap">Dados de exemplo para demonstração. Rodando o servidor no seu computador, o painel mostra os dados reais do CEMADEN, ANA, INMET e Open-Meteo.</div></div>
 
 <div class="status"><div class="wrap" id="status"></div></div>
+
+<section class="jund" id="jund"><div class="wrap">
+  <h2 id="jTit">Chuva acumulada em Jundiaí</h2>
+  <p class="lead" id="jCap"></p>
+  <div class="acc" id="acc"></div>
+</div></section>
 
 <div class="wrap top">
   <div class="mapbox">
@@ -128,7 +159,7 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
   <div class="kpis" id="kpis"></div>
 </div>
 
-<section class="alt"><div class="wrap">
+<section class="alt" id="secRios"><div class="wrap">
   <h2 id="rioTitulo">Nível dos rios nas últimas 48 horas</h2>
   <p class="lead" id="rioLead">Amarelo: nível alto, ainda dentro da calha. Vermelho: transbordou. Linhas tracejadas marcam essas cotas. Intervalos sem leitura (servidor desligado) ficam em branco.</p>
   <div class="charts" id="rios"></div>
@@ -136,11 +167,13 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 
 <section><div class="wrap">
   <h2>Pluviômetros</h2>
-  <p class="lead">Chuva acumulada em cada estação. Clique no cabeçalho para ordenar.</p>
+  <p class="lead">Chuva acumulada em cada estação, em milímetros.</p>
+  <div class="ctrl">
+    <div class="seg" role="group" aria-label="Quais pluviômetros mostrar"><button type="button" data-g="jund" aria-pressed="true">Jundiaí</button><button type="button" data-g="todos" aria-pressed="false">Região toda</button></div>
+    <label class="ord">Ordenar por <select id="ordem"><option value="mm24h">Mais chuva em 24 h</option><option value="mm12h">Mais chuva em 12 h</option><option value="mm48h">Mais chuva em 48 h</option><option value="mm72h">Mais chuva em 72 h</option><option value="nome">Nome (A–Z)</option></select></label>
+  </div>
   <table class="stack" id="tab"><thead><tr>
-    <th><button data-k="nome">Estação</button></th><th><button data-k="fonte">Fonte</button></th>
-    <th class="n"><button data-k="mm1h">1 h</button></th><th class="n"><button data-k="mm24h">24 h ▾</button></th>
-    <th class="n"><button data-k="mm72h">72 h</button></th><th class="barcell">24 h</th><th>Situação</th><th>Leitura</th>
+    <th>Estação</th><th class="n">12 h</th><th class="n">24 h</th><th class="n">48 h</th><th class="n">72 h</th><th>Situação</th><th>Leitura</th>
   </tr></thead><tbody></tbody></table>
 </div></section>
 
@@ -207,6 +240,11 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
   <button class="b" id="fSalvar">Salvar</button> <button class="b" id="fTeste" style="background:var(--river)">Enviar mensagem de teste</button>
   <p class="cap" id="fMsg" role="status"></p>
 </div></section>
+
+<div class="tour" id="tour" hidden role="dialog" aria-live="polite" aria-label="Como usar">
+  <p class="cap" id="tPasso"></p><h3 id="tTit"></h3><p id="tTxt"></p>
+  <div class="tbtn"><button type="button" class="b sec" id="tVoltar">Voltar</button><button type="button" class="b" id="tProx">Próximo</button><button type="button" class="tfechar" id="tFechar" aria-label="Fechar">✕</button></div>
+</div>
 
 <footer><div class="wrap">Limites de chuva e de rio são configuráveis em config.json. As cotas oficiais dos rios devem vir da Defesa Civil de Jundiaí. Dados brutos, sem validação dos órgãos. Fontes: SP Águas (SIBH), rede observacional CEMADEN/MCTI, INMET, ANA e Open-Meteo. Os alertas aqui replicam os oficiais e não substituem os avisos da Defesa Civil (SMS 40199).</div></footer>
 
@@ -278,7 +316,7 @@ function kpis(){
   let prev='';const P=D.previsao;
   if(P){const ag=Date.now();let soma=0,pm=0;P.horas.forEach((h,i)=>{const t=new Date(h);if(t>=ag-3600e3&&t<ag+24*3600e3){soma+=P.chuva_mm[i]||0;pm=Math.max(pm,P.prob[i]||0)}});
     prev=`<div class="kpi"><p class="l">Previsão próximas 24 h</p><p class="big">${fmt(soma)}<small>mm</small></p><p class="s">Chance máxima de chuva ${fmt(pm,0)}%</p></div>`}
-  $('#kpis').innerHTML=box('mm1h','1 hora')+box('mm24h','24 horas')+box('mm72h','72 horas')+rio+prev;
+  $('#kpis').innerHTML=rio+prev+box('mm24h','24 horas na região');
 }
 
 /* ---------- mapa ---------- */
@@ -352,13 +390,29 @@ function rios(){
 }
 
 /* ---------- tabela ---------- */
+let grupo='jund';
+const ehJund=p=>p.cidade==='Jundiaí'||/^jundia[ií]/i.test(p.nome||'');
 function tabela(){
-  const L=D.limites_chuva,k=ordem.k;const mx=Math.max(1,...D.pluviometros.map(p=>p.mm24h||0));
-  const rows=[...D.pluviometros].sort((a,b)=>{const x=a[k],y=b[k];if(typeof x==='string'||typeof y==='string')return String(x).localeCompare(String(y))*ordem.d;return((x??-1)-(y??-1))*ordem.d});
-  $('#tab tbody').innerHTML=rows.map(p=>`<tr><td>${esc(p.nome)}${p.cidade&&p.cidade!=='Jundiaí'&&p.cidade!==p.nome?` <span class="cap">${esc(p.cidade)}</span>`:''}</td><td>${esc(p.fonte)}</td><td class="n">${fmt(p.mm1h)}</td><td class="n"><b>${fmt(p.mm24h)}</b></td><td class="n">${fmt(p.mm72h)}</td><td class="barcell"><div class="bar" style="width:${100*(p.mm24h||0)/mx}%"></div></td><td>${tag(nivelChuva(p,L))}</td><td>${hora(p.observado)}</td></tr>`).join('')||'<tr><td colspan="8">Nenhum pluviômetro encontrado.</td></tr>';
-  document.querySelectorAll('#tab th button').forEach(b=>{const base=b.textContent.replace(/ [▾▴]$/,'');b.textContent=base+(b.dataset.k===k?(ordem.d<0?' ▾':' ▴'):'')});
+  const L=D.limites_chuva,k=$('#ordem').value;
+  const base=grupo==='jund'?D.pluviometros.filter(ehJund):D.pluviometros;
+  const rows=[...base].sort((a,b)=>k==='nome'?String(a.nome).localeCompare(String(b.nome)):((b[k]??-1)-(a[k]??-1)));
+  const fonte=p=>String(p.fonte||'').replace(/^SP Águas \/ /,'');
+  $('#tab tbody').innerHTML=rows.map(p=>`<tr><td>${esc(p.nome)}<br><span class="cap">${esc(fonte(p))}</span></td><td class="n">${fmt(p.mm12h)}</td><td class="n"><b>${fmt(p.mm24h)}</b></td><td class="n">${fmt(p.mm48h)}</td><td class="n">${fmt(p.mm72h)}</td><td>${tag(nivelChuva(p,L))}</td><td>${hora(p.observado)}</td></tr>`).join('')||'<tr><td colspan="7">Nenhum pluviômetro encontrado.</td></tr>';
 }
-document.querySelectorAll('#tab th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;ordem=ordem.k===k?{k,d:-ordem.d}:{k,d:typeof D.pluviometros[0]?.[k]==='string'?1:-1};tabela()});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{grupo=b.dataset.g;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));tabela()});
+$('#ordem').onchange=()=>tabela();
+
+/* ---------- Jundiaí acumulado ---------- */
+function jundiai(){
+  const js=D.pluviometros.filter(ehJund),L=D.limites_chuva||{};
+  if(!js.length){$('#jund').hidden=true;return}
+  $('#jund').hidden=false;
+  const per=[['mm12h','12 horas'],['mm24h','24 horas'],['mm48h','48 horas'],['mm72h','72 horas']];
+  $('#acc').innerHTML=per.map(([k,l])=>{const v=js.filter(p=>p[k]!=null);if(!v.length)return `<div class="ac"><p class="l">Últimas ${l}</p><p class="big">–</p><p class="s">sem dados</p></div>`;
+    const med=v.reduce((a,p)=>a+p[k],0)/v.length,mx=v.reduce((a,p)=>p[k]>a[k]?p:a,v[0]);const lim=L[k];const n=lim?(mx[k]>=lim.alerta?2:mx[k]>=lim.atencao?1:0):0;
+    return `<div class="ac" data-n="${n}"><p class="l">Últimas ${l}</p><p class="big">${fmt(med)}<small>mm</small></p><p class="s">Maior: ${fmt(mx[k])} mm em ${esc(mx.nome.replace(/^Jundia[ií] \(?|\)$/g,''))}</p></div>`}).join('');
+  $('#jCap').textContent=`Média de ${js.length} pluviômetros dentro de Jundiaí. A borda fica amarela ou vermelha quando algum deles passa do limite.`;
+}
 
 /* ---------- previsão ---------- */
 function previsao(){
@@ -397,7 +451,7 @@ function avisos(){
   $('#avisos').innerHTML=lista.length?lista.map(a=>`<div class="aviso" style="border-left-color:${COR[grav(a.severidade)]}"><b>${a.fonte?esc(a.fonte)+' · ':''}${esc(a.titulo)}</b> ${a.severidade?`<span class="tag" data-n="${grav(a.severidade)}">${esc(a.severidade)}</span>`:''}<p class="cap">${esc(dt(a.inicio))}${a.fim?' até '+esc(dt(a.fim)):''}</p>${a.riscos?`<p style="margin-top:4px">${esc(String(a.riscos).replace(/^\[?['"]|['"]\]?$/g,''))}</p>`:''}</div>`).join(''):'<p class="lead">Nenhum alerta ativo do CEMADEN ou do INMET para Jundiaí.</p>';
 }
 
-function render(){cabecalho();kpis();mapa();rios();tabela();previsao();avisos()}
+function render(){cabecalho();jundiai();kpis();mapa();rios();tabela();previsao();avisos()}
 
 async function carregar(){
   let j=null;
@@ -463,8 +517,37 @@ async function historico(){
     return `<div class="yr${cur?' cur':''}"><span>${esc(a)}</span><div class="t" style="width:${100*t/mxA}%"></div><span class="x">${fmt(t,0)}${cur?'*':''}</span><span class="d">${md?fmt(md.mm,0)+' mm em '+esc(md.dia.slice(8,10)+'/'+md.dia.slice(5,7)):''}</span></div>`}).join('')+`<p class="cap">* ${esc(anoAtual)} até ${esc(ate.slice(8,10)+'/'+ate.slice(5,7))}. Valores em mm.</p>`;
   $('#histFonte').textContent=`Fonte: ${H.fonte}. É uma estimativa de modelo para o centro da cidade, não a medição de um pluviômetro; costuma ficar abaixo dos pluviômetros em temporais fortes.`;
 }
+
+/* ---------- manual interativo ---------- */
+const PASSOS=[
+ ['header','Bem-vindo!','Este app mostra a chuva e o nível dos rios de Jundiaí, quase em tempo real. Ele se atualiza sozinho a cada 10 minutos. As bolinhas no topo dizem se cada fonte está funcionando: verde é ok, vermelha está fora do ar.'],
+ ['#status','Situação geral','Resumo de tudo numa palavra. Verde: Normal. Amarelo: Atenção. Vermelho: Alerta, quando a chuva ou o rio passam do limite.'],
+ ['#jund','Chuva em Jundiaí','Quanto choveu na cidade nas últimas 12, 24, 48 e 72 horas, em milímetros. O número grande é a média dos pluviômetros de Jundiaí; embaixo aparece o lugar onde choveu mais.'],
+ ['.mapbox','Mapa','Cada círculo é um pluviômetro, com o número de milímetros em 24 h. Borda amarela ou vermelha indica atenção ou alerta. Os triângulos são réguas de rio. Toque num deles para ver os detalhes.'],
+ ['#kpis','Nível do rio e previsão','A régua do Rio Jundiaí em Campo Limpo fica rio acima: quando ela sobe, a água chega em Jundiaí horas depois. Ao lado, quanto deve chover nas próximas 24 horas.'],
+ ['#secRios','Gráfico dos rios','Como o rio subiu ou desceu nas últimas 48 horas. A linha tracejada amarela é o nível alto; a vermelha é o transbordo.'],
+ ['#tab','Lista de pluviômetros','Todos os pluviômetros com a chuva de 12, 24, 48 e 72 horas. Escolha "Jundiaí" ou "Região toda" e mude a ordem na caixinha "Ordenar por".'],
+ ['#prev','Previsão hora a hora','Barras de chuva prevista para cada hora dos próximos dias. Toque numa barra para ver os milímetros e a chance de chuva.'],
+ ['#hist','Histórico','Os meses que mais chovem em Jundiaí e o total de cada ano desde 2015. Troque o ano na caixinha para comparar com a média.'],
+ ['#avisos','Alertas oficiais','Alertas do CEMADEN e do INMET para Jundiaí. Os mais sérios também chegam no seu WhatsApp, só quando aparece algo novo.'],
+ ['header','Pronto!','Para deixar no celular: no Chrome, toque em ⋮ e depois em "Adicionar à tela inicial". Para ver este manual de novo, toque em "? Como usar" no topo.']];
+let tp=0,tEl=null;
+function tourMostra(){
+  tEl&&tEl.classList.remove('tour-on');
+  const [sel,ti,tx]=PASSOS[tp];let el=document.querySelector(sel);if(el&&el.hidden)el=null;
+  if(el&&el.closest('section')&&sel.startsWith('#')&&!['#status','#jund','#kpis','#secRios'].includes(sel))el=el.closest('section')||el;
+  tEl=el;if(el){el.classList.add('tour-on');el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
+  $('#tPasso').textContent=`Passo ${tp+1} de ${PASSOS.length}`;$('#tTit').textContent=ti;$('#tTxt').textContent=tx;
+  $('#tVoltar').disabled=tp===0;$('#tProx').textContent=tp===PASSOS.length-1?'Terminar':'Próximo';
+}
+function tourAbre(){tp=0;$('#tour').hidden=false;document.body.classList.add('touring');tourMostra();$('#tProx').focus()}
+function tourFecha(){$('#tour').hidden=true;document.body.classList.remove('touring');tEl&&tEl.classList.remove('tour-on');try{localStorage.setItem('tourVisto','1')}catch(e){};scrollTo({top:0})}
+$('#btnAjuda').onclick=tourAbre;$('#tFechar').onclick=tourFecha;
+$('#tProx').onclick=()=>{if(tp<PASSOS.length-1){tp++;tourMostra()}else tourFecha()};
+$('#tVoltar').onclick=()=>{if(tp>0){tp--;tourMostra()}};
+document.addEventListener('keydown',e=>{if($('#tour').hidden)return;if(e.key==='Escape')tourFecha();if(e.key==='ArrowRight')$('#tProx').click();if(e.key==='ArrowLeft')$('#tVoltar').click()});
 $('#aplicar').onclick=()=>{try{const j=JSON.parse($('#cola').value);if(!Array.isArray(j.pluviometros))throw new Error('faltou a lista pluviometros');D=j;render();$('#colaMsg').textContent='Dados aplicados.'}catch(e){$('#colaMsg').textContent='Não consegui ler: '+e.message}};
-carregar().then(config);historico();
+carregar().then(()=>{config();try{if(!localStorage.getItem('tourVisto'))setTimeout(tourAbre,800)}catch(e){}});historico();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});setInterval(carregar,5*60e3);
 }
 </script>

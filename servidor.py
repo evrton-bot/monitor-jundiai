@@ -357,14 +357,15 @@ def _hora_sibh(it):
 
 def coletar_spaguas():
     por_prefixo = {}
-    for horas, chave in ((1, "mm1h"), (24, "mm24h"), (72, "mm72h")):
+    for horas, chave in ((1, "mm1h"), (12, "mm12h"), (24, "mm24h"), (48, "mm48h"), (72, "mm72h")):
         for it in _sibh(2, horas):
             pref = str(it.get("prefix") or it.get("id"))
             p = por_prefixo.setdefault(pref, {
-                "id": "SPA-" + pref, "nome": _nome(it), "cidade": "",
+                "id": "SPA-" + pref, "nome": _nome(it),
+                "cidade": CFG.get("cidade", "") if str(it.get("cod_ibge") or "") in CFG.get("cemaden_codibge", []) else "",
                 "fonte": _dono(it),
                 "lat": num(it.get("latitude")), "lon": num(it.get("longitude")),
-                "mm1h": None, "mm6h": None, "mm24h": None, "mm72h": None, "observado": _hora_sibh(it) or agora_iso()})
+                "mm1h": None, "mm12h": None, "mm24h": None, "mm48h": None, "mm72h": None, "observado": _hora_sibh(it) or agora_iso()})
             p[chave] = num(it.get("value"))
     pluv = list(por_prefixo.values())
 
