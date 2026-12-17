@@ -196,7 +196,7 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
   <div class="dias" id="dias" role="tablist" aria-label="Dias da previsão"></div>
   <div class="tab3" id="tab3"></div>
   <h3 style="margin:18px 0 6px">Chuva hora a hora</h3>
-  <p class="cap" style="margin:0 0 6px">Milímetros por hora. As últimas 24 h aparecem mais claras.</p>
+  <p class="cap" style="margin:0 0 6px">Milímetros por hora, das últimas 24 h (mais claras) até daqui a 3 dias.</p>
   <div class="chart"><svg id="prev"></svg><div class="tip" id="tipprev"></div></div>
 </div></section>
 
@@ -452,7 +452,7 @@ function previsao7(){
   el.querySelectorAll('.dia').forEach(b=>b.onclick=()=>{diaSel=b.dataset.d;previsao7()});
   // de 3 em 3 horas: o dia escolhido e o seguinte; chuva somada nas 3 horas
   const i0=Dd.data.indexOf(diaSel),ate=Dd.data[Math.min(i0+1,Dd.data.length-1)];
-  const cols=[];P.horas.forEach((h,i)=>{const d=h.slice(0,10),hr=+h.slice(11,13);if(d>=diaSel&&d<=ate&&hr%3===0){
+  const cols=[];P.horas.forEach((h,i)=>{const d=h.slice(0,10),hr=+h.slice(11,13);if(d>=diaSel&&d<=ate&&hr%3===0&&new Date(h).getTime()>=Date.now()-3*3600e3){
     let mm=0,pr=0;for(let k=i;k<i+3&&k<P.horas.length;k++){mm+=P.chuva_mm[k]||0;pr=Math.max(pr,P.prob[k]||0)}cols.push({h,d,hr,i,mm,pr})}});
   const agora=Date.now();
   const linha=(rot,f,cls='')=>`<tr><th class="rot">${rot}</th>${cols.map(c=>{const v=f(c);return `<td class="${cls}${P.dia&&!P.dia[c.i]?' nt':''}"${v.st?` style="${v.st}"`:''}>${v.t??v}</td>`}).join('')}</tr>`;
@@ -473,8 +473,11 @@ function previsao7(){
 
 /* ---------- previsão ---------- */
 function previsao(){
-  const svg=$('#prev'),tip=$('#tipprev'),P=D.previsao;
-  if(!P){svg.innerHTML='<text x="10" y="40" fill="var(--mute)">Previsão indisponível</text>';return}
+  const svg=$('#prev'),tip=$('#tipprev'),P0=D.previsao;
+  if(!P0){svg.innerHTML='<text x="10" y="40" fill="var(--mute)">Previsão indisponível</text>';return}
+  const ag0=Date.now(),sel=P0.horas.map((h,i)=>i).filter(i=>{const t=new Date(P0.horas[i]).getTime();return t>=ag0-24*3600e3&&t<ag0+72*3600e3});
+  const P={horas:sel.map(i=>P0.horas[i]),chuva_mm:sel.map(i=>P0.chuva_mm[i]),prob:sel.map(i=>P0.prob[i])};
+  if(!P.horas.length){svg.innerHTML='<text x="10" y="40" fill="var(--mute)">Previsão indisponível</text>';return}
   const draw=()=>{
     const W=svg.clientWidth||700,H=240,m={l:36,r:10,t:14,b:26},n=P.horas.length,ag=Date.now();
     const hi=Math.max(2,...P.chuva_mm.map(v=>v||0))*1.15,bw=(W-m.l-m.r)/n;
