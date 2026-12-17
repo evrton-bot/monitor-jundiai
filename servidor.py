@@ -483,6 +483,43 @@ def coletar_previsao():
     return {"horas": h["time"], "chuva_mm": h["precipitation"], "prob": h["precipitation_probability"]}
 
 
+# ---------------------------------------------------------------- histórico de chuva (anos anteriores)
+HIST_ARQ = os.path.join(WEB, "historico.json")
+
+
+def atualizar_historico(forcar=False):
+    """Chuva diária desde 2015 (reanálise ERA5 via Open-Meteo), resumida por mês e por ano.
+    Refaz no máximo uma vez por dia."""
+    if not forcar and os.path.exists(HIST_ARQ) and time.time() - os.path.getmtime(HIST_ARQ) < 20 * 3600:
+        return
+    c = CFG["centro"]
+    ontem = datetime.now(BRT).date() - timedelta(days=1)
+    inicio = CFG.get("historico_desde", "2015-01-01")
+    url = "https://archive-api.open-meteo.com/v1/archive?" + urllib.parse.urlencode({
+        "latitude": c["lat"], "longitude": c["lon"], "start_date": inicio, "end_date": ontem.isoformat(),
+        "daily": "precipitation_sum", "timezone": "America/Sao_Paulo"})
+    d = json.loads(baixar(url, timeout=120))["daily"]
+    meses, dias_chuva, maior_dia = {}, {}, {}
+    for dia, mm in zip(d["time"], d["precipitation_sum"]):
+        if mm is None:
+            continue
+        chave = dia[:7]
+        meses[chave] = meses.get(chave, 0) + mm
+        if mm >= 1:
+            dias_chuva[chave] = dias_chuva.get(chave, 0) + 1
+        ano = dia[:4]
+        if mm > maior_dia.get(ano, ("", 0))[1]:
+            maior_dia[ano] = (dia, mm)
+    saida = {
+        "fonte": "Open-Meteo (reanálise ERA5), ponto central de " + CFG.get("cidade", ""),
+        "gerado": agora_iso(), "ate": ontem.isoformat(),
+        "meses": [{"mes": k, "mm": round(v, 1), "dias": dias_chuva.get(k, 0)} for k, v in sorted(meses.items())],
+        "maior_dia": {a: {"dia": v[0], "mm": round(v[1], 1)} for a, v in sorted(maior_dia.items())},
+    }
+    with open(HIST_ARQ, "w", encoding="utf-8") as f:
+        json.dump(saida, f, ensure_ascii=False)
+
+
 # ---------------------------------------------------------------- ciclo de coleta
 def registrar(fonte, ok, msg=""):
     return {"nome": fonte, "ok": ok, "msg": msg, "em": agora_iso()}
@@ -542,6 +579,11 @@ def coletar():
         fontes.append(registrar("Open-Meteo", True, "previsão 72 h"))
     except Exception as e:
         fontes.append(registrar("Open-Meteo", False, str(e)[:160]))
+    try:
+        atualizar_historico()
+        fontes.append(registrar("Histórico", True, "chuva mensal desde " + CFG.get("historico_desde", "2015-01-01")[:4]))
+    except Exception as e:
+        fontes.append(registrar("Histórico", False, str(e)[:200]))
     try:
         gravar_historico(pluv, rios)
     except OSError:

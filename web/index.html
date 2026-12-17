@@ -87,6 +87,22 @@ input{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8
 input[type=checkbox]{width:22px;height:22px;min-height:0}
 .rioRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
 @media(max-width:600px){.rioRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rioRow p{grid-column:1/-1}}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:20px}
+.mbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:230px;padding-top:18px}
+.mb{height:100%;display:flex;flex-direction:column}
+.mb .col{position:relative;flex:1;display:flex;align-items:flex-end}
+.mb .v{width:100%;background:var(--rain);border-radius:4px 4px 0 0;min-height:1px}
+.mb .v.top{background:var(--band)}
+:root[data-theme=dark] .mb .v.top{background:#84b9f3}
+.mb .avg{position:absolute;left:-2px;right:-2px;border-top:2px dashed var(--ink)}
+.mb .n{font-size:12px;color:var(--ink);position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.mb .m{font-size:12px;color:var(--mute);margin-top:4px;height:16px;text-align:center}
+.yr{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.2em 6.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.yr .t{height:14px;background:var(--rain);border-radius:0 4px 4px 0}
+.yr.cur .t{background:var(--rainsoft)}
+.yr .x{text-align:right;font-variant-numeric:tabular-nums}
+.yr .d{color:var(--mute);font-size:13px}
+select{font:16px Barlow,sans-serif;min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 6px}
 footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.barcell{width:auto}}
@@ -132,6 +148,24 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
   <h2 id="prevTitulo">Previsão de chuva</h2>
   <p class="lead">Chuva por hora (mm) prevista para Jundiaí pelo Open-Meteo. As últimas 24 h aparecem mais claras.</p>
   <div class="chart"><svg id="prev"></svg><div class="tip" id="tipprev"></div></div>
+</div></section>
+
+<section id="hist"><div class="wrap">
+  <h2 id="histTitulo">Chuva nos últimos anos</h2>
+  <p class="lead" id="histLead">Carregando histórico…</p>
+  <div class="hgrid">
+    <div class="chart">
+      <h3>Chuva por mês</h3>
+      <p class="cap" style="margin:0 0 6px">Barras: <select id="histAno" aria-label="Ano mostrado nas barras"></select> · traço: média dos anos completos</p>
+      <div id="histMeses" class="mbars" role="img" aria-label="Chuva por mês"></div>
+    </div>
+    <div class="chart">
+      <h3>Total por ano</h3>
+      <p class="cap" style="margin:0 0 6px">Maior chuva num único dia, ao lado</p>
+      <div id="histAnos"></div>
+    </div>
+  </div>
+  <p class="cap" id="histFonte" style="margin-top:10px"></p>
 </div></section>
 
 <section><div class="wrap">
@@ -399,8 +433,38 @@ $('#fTeste').onclick=async()=>{
   try{const r=await fetch('api/teste-whatsapp',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const j=await r.json();
     $('#fMsg').textContent=j.ok?'Mensagem enviada. Confira o WhatsApp (pode levar alguns segundos).':'Não enviou: '+(j.erro||'')}catch(e){$('#fMsg').textContent='Não enviou: o servidor está ligado?'}
 };
+
+/* ---------- histórico de chuva ---------- */
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let H=null;
+async function historico(){
+  try{const r=await fetch('historico.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;H=await r.json()}catch(e){$('#hist').hidden=true;return}
+  const ms=H.meses||[];if(!ms.length){$('#hist').hidden=true;return}
+  const ate=H.ate||'',anoAtual=ate.slice(0,4),mesAtual=ate.slice(0,7);
+  const porAno={};for(const x of ms){const a=x.mes.slice(0,4);(porAno[a]=porAno[a]||Array(12).fill(null))[+x.mes.slice(5,7)-1]=x.mm}
+  const completos=Object.keys(porAno).filter(a=>porAno[a].every(v=>v!=null)&&a<anoAtual);
+  const media=MES.map((_,i)=>{const v=completos.map(a=>porAno[a][i]);return v.length?v.reduce((p,c)=>p+c,0)/v.length:0});
+  const ord=media.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]);const top=new Set(ord.slice(0,3).map(x=>x[1]));
+  const totMedia=media.reduce((a,b)=>a+b,0);
+  // ano atual até o mês passado completo x média dos mesmos meses
+  const ano=porAno[anoAtual]||[];let soma=0,sm=0;ano.forEach((v,i)=>{if(v!=null&&`${anoAtual}-${String(i+1).padStart(2,'0')}`<mesAtual){soma+=v;sm+=media[i]}});
+  const dif=sm?Math.round((soma/sm-1)*100):null;
+  $('#histTitulo').textContent=`Mais chuva em ${MESL[ord[0][1]]}, ${MESL[ord[1][1]]} e ${MESL[ord[2][1]]}`;
+  $('#histLead').textContent=`Média de ${fmt(totMedia,0)} mm por ano em Jundiaí (${completos[0]}–${completos.at(-1)}). Os três meses mais chuvosos somam ${Math.round(100*(ord[0][0]+ord[1][0]+ord[2][0])/totMedia)}% da chuva do ano; o mais seco é ${MESL[ord.at(-1)[1]]}.`+(dif!=null?` Em ${anoAtual}, até o mês passado, choveu ${fmt(soma,0)} mm, ${Math.abs(dif)}% ${dif>=0?'acima':'abaixo'} da média.`:'');
+  const sel=$('#histAno');const anos=Object.keys(porAno).sort().reverse();
+  sel.innerHTML='<option value="media">Média</option>'+anos.map(a=>`<option>${esc(a)}</option>`).join('');
+  const desenhaMeses=()=>{const a=sel.value,vals=a==='media'?media:porAno[a];const mx=Math.max(...media,...vals.map(v=>v||0))*1.12;const vmax=Math.max(...vals.map(x=>x||0));
+    $('#histMeses').innerHTML=MES.map((m,i)=>{const v=vals[i],h=v==null?0:100*v/mx,rot=v!=null&&(a==='media'?top.has(i):v>=vmax*0.6);
+      return `<div class="mb" title="${MESL[i]}: ${v==null?'sem dados':fmt(v,0)+' mm'} (média ${fmt(media[i],0)} mm)"><div class="col"><div class="v${top.has(i)&&a==='media'?' top':''}" style="height:${h}%"></div>${a==='media'?'':`<div class="avg" style="bottom:${100*media[i]/mx}%"></div>`}${rot?`<span class="n" style="bottom:calc(${h}% + 2px)">${fmt(v,0)}</span>`:''}</div><span class="m">${m}</span></div>`}).join('')};
+  sel.onchange=desenhaMeses;desenhaMeses();
+  const totais=anos.map(a=>[a,porAno[a].reduce((p,c)=>p+(c||0),0)]);const mxA=Math.max(...totais.map(x=>x[1]));
+  $('#histAnos').innerHTML=totais.map(([a,t])=>{const md=H.maior_dia?.[a];const cur=a===anoAtual;
+    return `<div class="yr${cur?' cur':''}"><span>${esc(a)}</span><div class="t" style="width:${100*t/mxA}%"></div><span class="x">${fmt(t,0)}${cur?'*':''}</span><span class="d">${md?fmt(md.mm,0)+' mm em '+esc(md.dia.slice(8,10)+'/'+md.dia.slice(5,7)):''}</span></div>`}).join('')+`<p class="cap">* ${esc(anoAtual)} até ${esc(ate.slice(8,10)+'/'+ate.slice(5,7))}. Valores em mm.</p>`;
+  $('#histFonte').textContent=`Fonte: ${H.fonte}. É uma estimativa de modelo para o centro da cidade, não a medição de um pluviômetro; costuma ficar abaixo dos pluviômetros em temporais fortes.`;
+}
 $('#aplicar').onclick=()=>{try{const j=JSON.parse($('#cola').value);if(!Array.isArray(j.pluviometros))throw new Error('faltou a lista pluviometros');D=j;render();$('#colaMsg').textContent='Dados aplicados.'}catch(e){$('#colaMsg').textContent='Não consegui ler: '+e.message}};
-carregar().then(config);
+carregar().then(config);historico();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});setInterval(carregar,5*60e3);
 }
 </script>
