@@ -132,6 +132,19 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.barcell{width:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.dias{display:grid;grid-template-columns:repeat(7,minmax(74px,1fr));gap:6px;overflow-x:auto;padding-bottom:4px}
+.dia{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;font:inherit;color:inherit}
+.dia[aria-selected=true]{border-color:var(--rain);box-shadow:0 0 0 2px var(--rain) inset}
+.dia .d{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase}.dia .ic{font-size:28px;line-height:1.3}
+.dia .t{font-size:14px}.dia .t b{font-size:16px}.dia .gotas{color:var(--rain);font-size:12px;min-height:16px;letter-spacing:-1px}.dia .mm{font-size:11px;color:var(--mute)}
+.tab3{overflow-x:auto;margin-top:10px;background:var(--card);border-radius:10px;border:1px solid var(--line)}
+.tab3 table{border-collapse:collapse;font-size:14px;min-width:100%}
+.tab3 th,.tab3 td{padding:5px 8px;text-align:center;white-space:nowrap;border:0}
+.tab3 th.rot{text-align:left;color:var(--mute);font-weight:600;position:sticky;left:0;background:var(--card);font-size:12px}
+.tab3 td.ic{font-size:22px}.tab3 tr.hd td{font-weight:700;border-bottom:1px solid var(--line)}
+.tab3 td.mm{color:var(--rain);font-weight:700}.tab3 td.nt{background:color-mix(in srgb,var(--line) 35%,transparent)}
+.tab3 .seta{display:inline-block;font-size:16px}
+.tab3 tr.daysep td{font-weight:700;text-align:left;color:var(--mute);font-size:12px;padding-top:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -178,8 +191,12 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 </div></section>
 
 <section class="alt"><div class="wrap">
-  <h2 id="prevTitulo">Previsão de chuva</h2>
-  <p class="lead">Chuva por hora (mm) prevista para Jundiaí pelo Open-Meteo. As últimas 24 h aparecem mais claras.</p>
+  <h2 id="prevTitulo">Previsão do tempo</h2>
+  <p class="lead">Próximos 7 dias em Jundiaí. Toque num dia para ver as horas dele. Fonte: Open-Meteo (modelos ECMWF, GFS e outros).</p>
+  <div class="dias" id="dias" role="tablist" aria-label="Dias da previsão"></div>
+  <div class="tab3" id="tab3"></div>
+  <h3 style="margin:18px 0 6px">Chuva hora a hora</h3>
+  <p class="cap" style="margin:0 0 6px">Milímetros por hora. As últimas 24 h aparecem mais claras.</p>
   <div class="chart"><svg id="prev"></svg><div class="tip" id="tipprev"></div></div>
 </div></section>
 
@@ -414,6 +431,46 @@ function jundiai(){
   $('#jCap').textContent=`Média de ${js.length} pluviômetros dentro de Jundiaí. A borda fica amarela ou vermelha quando algum deles passa do limite.`;
 }
 
+/* ---------- previsão: dias + tabela de 3 em 3 horas ---------- */
+const WMO=(c,dia=1)=>{c=+c;if(c===0||c===1)return dia?'☀️':'🌙';if(c===2)return dia?'⛅':'☁️';if(c===3)return '☁️';if(c===45||c===48)return '🌫️';
+  if(c>=95)return '⛈️';if((c>=51&&c<=57))return '🌦️';if(c>=61&&c<=67||c>=80&&c<=82)return c===65||c===82||c===81?'🌧️':'🌦️';if(c>=71&&c<=77||c===85||c===86)return '❄️';return '☁️'};
+const WMOtxt=c=>{c=+c;return c<=1?'Céu limpo':c===2?'Parcialmente nublado':c===3?'Nublado':c<=48?'Neblina':c<=57?'Garoa':c<=67?'Chuva':c<=77?'Neve':c<=82?'Pancadas de chuva':c<=86?'Neve':'Tempestade'};
+const gotas=mm=>mm>=20?'💧💧💧':mm>=5?'💧💧':mm>=0.5?'💧':'';
+const corVento=k=>k<15?'transparent':k<25?'#bfe3f5':k<35?'#7fd3c3':k<45?'#b7e27a':k<60?'#f3d54e':k<75?'#f39c4a':'#e2574c';
+let diaSel=null;
+function previsao7(){
+  const P=D.previsao,el=$('#dias'),tb=$('#tab3');
+  if(!P||!P.dias){el.innerHTML='';tb.innerHTML='';return}
+  const Dd=P.dias,hoje=new Date().toISOString().slice(0,10),loc=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
+  const idx=Dd.data.map((d,i)=>i).filter(i=>Dd.data[i]>=loc).slice(0,7);
+  if(!diaSel||!idx.some(i=>Dd.data[i]===diaSel))diaSel=Dd.data[idx[0]];
+  const nome=d=>{const t=new Date(d+'T12:00');return d===loc?'Hoje':t.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')};
+  el.innerHTML=idx.map(i=>`<button type="button" class="dia" role="tab" data-d="${Dd.data[i]}" aria-selected="${Dd.data[i]===diaSel}" title="${WMOtxt(Dd.codigo[i])}">
+    <div class="d">${nome(Dd.data[i])} ${Dd.data[i].slice(8)}</div><div class="ic">${WMO(Dd.codigo[i])}</div>
+    <div class="t">${fmt(Dd.min[i],0)}° / <b>${fmt(Dd.max[i],0)}°</b></div><div class="gotas">${gotas(Dd.chuva_mm[i]||0)}</div>
+    <div class="mm">${(Dd.chuva_mm[i]||0)>=0.1?fmt(Dd.chuva_mm[i])+' mm':'sem chuva'}${Dd.prob[i]!=null?' · '+fmt(Dd.prob[i],0)+'%':''}</div></button>`).join('');
+  el.querySelectorAll('.dia').forEach(b=>b.onclick=()=>{diaSel=b.dataset.d;previsao7()});
+  // de 3 em 3 horas: o dia escolhido e o seguinte; chuva somada nas 3 horas
+  const i0=Dd.data.indexOf(diaSel),ate=Dd.data[Math.min(i0+1,Dd.data.length-1)];
+  const cols=[];P.horas.forEach((h,i)=>{const d=h.slice(0,10),hr=+h.slice(11,13);if(d>=diaSel&&d<=ate&&hr%3===0){
+    let mm=0,pr=0;for(let k=i;k<i+3&&k<P.horas.length;k++){mm+=P.chuva_mm[k]||0;pr=Math.max(pr,P.prob[k]||0)}cols.push({h,d,hr,i,mm,pr})}});
+  const agora=Date.now();
+  const linha=(rot,f,cls='')=>`<tr><th class="rot">${rot}</th>${cols.map(c=>{const v=f(c);return `<td class="${cls}${P.dia&&!P.dia[c.i]?' nt':''}"${v.st?` style="${v.st}"`:''}>${v.t??v}</td>`}).join('')}</tr>`;
+  let sep='<tr class="daysep"><th class="rot"></th>',prevD='';
+  cols.forEach(c=>{if(c.d!==prevD){const n=cols.filter(x=>x.d===c.d).length;sep+=`<td colspan="${n}">${new Date(c.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}</td>`;prevD=c.d}});sep+='</tr>';
+  tb.innerHTML=cols.length?`<table>${sep}
+    <tr class="hd"><th class="rot">Hora</th>${cols.map(c=>`<td${P.dia&&!P.dia[c.i]?' class="nt"':''}>${c.hr}h</td>`).join('')}</tr>
+    ${linha('',c=>({t:`<span title="${WMOtxt(P.codigo[c.i])}">${WMO(P.codigo[c.i],P.dia?.[c.i]??1)}</span>`}),'ic')}
+    ${linha('Temp.',c=>fmt(P.temp[c.i],0)+'°')}
+    ${linha('Sensação',c=>({t:`<span class="cap">${fmt(P.sensacao[c.i],0)}°</span>`}))}
+    ${linha('Chuva (mm)',c=>c.mm>=0.1?fmt(c.mm):'','mm')}
+    ${linha('Chance',c=>({t:`<span class="cap">${fmt(c.pr,0)}%</span>`}))}
+    ${linha('Vento km/h',c=>fmt(P.vento[c.i],0))}
+    ${linha('Rajada km/h',c=>({t:fmt(P.rajada[c.i],0),st:`background:${corVento(P.rajada[c.i])};color:${P.rajada[c.i]>=15?'#1b1b1b':'inherit'}`}))}
+    ${linha('Direção',c=>({t:`<span class="seta" style="transform:rotate(${(P.direcao[c.i]+180)%360}deg)" title="vento de ${fmt(P.direcao[c.i],0)}°">↑</span>`}))}
+  </table>`:'<p class="lead" style="padding:10px">Sem dados por hora para este dia.</p>';
+}
+
 /* ---------- previsão ---------- */
 function previsao(){
   const svg=$('#prev'),tip=$('#tipprev'),P=D.previsao;
@@ -451,7 +508,7 @@ function avisos(){
   $('#avisos').innerHTML=lista.length?lista.map(a=>`<div class="aviso" style="border-left-color:${COR[grav(a.severidade)]}"><b>${a.fonte?esc(a.fonte)+' · ':''}${esc(a.titulo)}</b> ${a.severidade?`<span class="tag" data-n="${grav(a.severidade)}">${esc(a.severidade)}</span>`:''}<p class="cap">${esc(dt(a.inicio))}${a.fim?' até '+esc(dt(a.fim)):''}</p>${a.riscos?`<p style="margin-top:4px">${esc(String(a.riscos).replace(/^\[?['"]|['"]\]?$/g,''))}</p>`:''}</div>`).join(''):'<p class="lead">Nenhum alerta ativo do CEMADEN ou do INMET para Jundiaí.</p>';
 }
 
-function render(){cabecalho();jundiai();kpis();mapa();rios();tabela();previsao();avisos()}
+function render(){cabecalho();jundiai();kpis();mapa();rios();tabela();previsao7();previsao();avisos()}
 
 async function carregar(){
   let j=null;
@@ -527,6 +584,7 @@ const PASSOS=[
  ['#kpis','Nível do rio e previsão','A régua do Rio Jundiaí em Campo Limpo fica rio acima: quando ela sobe, a água chega em Jundiaí horas depois. Ao lado, quanto deve chover nas próximas 24 horas.'],
  ['#secRios','Gráfico dos rios','Como o rio subiu ou desceu nas últimas 48 horas. A linha tracejada amarela é o nível alto; a vermelha é o transbordo.'],
  ['#tab','Lista de pluviômetros','Todos os pluviômetros com a chuva de 12, 24, 48 e 72 horas. Escolha "Jundiaí" ou "Região toda" e mude a ordem na caixinha "Ordenar por".'],
+ ['#dias','Previsão do tempo','Os próximos 7 dias: ícone do tempo, mínima e máxima, e gotas mostram quanto deve chover (💧 pouco, 💧💧 moderado, 💧💧💧 muito). Toque num dia para ver a tabela de 3 em 3 horas logo abaixo, com temperatura, chuva, vento e rajadas (quanto mais quente a cor, mais forte o vento).'],
  ['#prev','Previsão hora a hora','Barras de chuva prevista para cada hora dos próximos dias. Toque numa barra para ver os milímetros e a chance de chuva.'],
  ['#hist','Histórico','Os meses que mais chovem em Jundiaí e o total de cada ano desde 2015. Troque o ano na caixinha para comparar com a média.'],
  ['#avisos','Alertas oficiais','Alertas do CEMADEN e do INMET para Jundiaí. Os mais sérios também chegam no seu WhatsApp, só quando aparece algo novo.'],

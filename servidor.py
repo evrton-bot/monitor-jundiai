@@ -474,14 +474,24 @@ def coletar_alertas_cemaden():
 
 # ---------------------------------------------------------------- Open-Meteo
 def coletar_previsao():
+    """Previsão do Open-Meteo (melhor combinação de modelos: ECMWF, GFS, ICON etc.): hora a hora e por dia, 7 dias."""
     c = CFG["centro"]
     url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
         "latitude": c["lat"], "longitude": c["lon"],
-        "hourly": "precipitation,precipitation_probability",
-        "past_days": 1, "forecast_days": 3, "timezone": "America/Sao_Paulo",
+        "hourly": "precipitation,precipitation_probability,temperature_2m,apparent_temperature,weather_code,"
+                  "wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
+        "past_days": 1, "forecast_days": 7, "timezone": "America/Sao_Paulo",
     })
-    h = json.loads(baixar(url))["hourly"]
-    return {"horas": h["time"], "chuva_mm": h["precipitation"], "prob": h["precipitation_probability"]}
+    r = json.loads(baixar(url))
+    h, d = r["hourly"], r["daily"]
+    return {"horas": h["time"], "chuva_mm": h["precipitation"], "prob": h["precipitation_probability"],
+            "temp": h["temperature_2m"], "sensacao": h["apparent_temperature"], "codigo": h["weather_code"],
+            "vento": h["wind_speed_10m"], "rajada": h["wind_gusts_10m"], "direcao": h["wind_direction_10m"],
+            "dia": h["is_day"],
+            "dias": {"data": d["time"], "codigo": d["weather_code"], "max": d["temperature_2m_max"],
+                     "min": d["temperature_2m_min"], "chuva_mm": d["precipitation_sum"],
+                     "prob": d["precipitation_probability_max"]}}
 
 
 # ---------------------------------------------------------------- histórico de chuva (anos anteriores)
