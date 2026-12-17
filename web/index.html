@@ -145,13 +145,17 @@ footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
 .tab3 td.mm{color:var(--rain);font-weight:700}.tab3 td.nt{background:color-mix(in srgb,var(--line) 35%,transparent)}
 .tab3 .seta{display:inline-block;font-size:16px}
 .tab3 tr.daysep td{font-weight:700;text-align:left;color:var(--mute);font-size:12px;padding-top:8px}
+.instalar{font:700 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:99px;border:0;background:#f5c518;color:#1b1b1b;cursor:pointer;margin-left:8px}
+.instaj{background:#fff;color:#1b1b1b;border-radius:10px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:1.45}
+.instaj ol{margin:6px 0 0 20px;padding:0}.instaj b{white-space:nowrap}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header><div class="wrap">
   <div><h1>Chuvas e rios em Jundiaí</h1><p class="sub" id="sub">Carregando dados…</p></div>
-  <div class="hdr"><div class="chips" id="chips"></div><button class="ajuda" id="btnAjuda" type="button">? Como usar</button></div>
+  <div class="hdr"><div class="chips" id="chips"></div><button class="ajuda" id="btnAjuda" type="button">? Como usar</button><button class="instalar" id="btnInstalar" type="button" hidden>📲 Instalar app</button></div>
+  <div class="instaj" id="instAjuda" hidden></div>
 </div></header>
 <div class="banner" id="banner" hidden><div class="wrap">Dados de exemplo para demonstração. Rodando o servidor no seu computador, o painel mostra os dados reais do CEMADEN, ANA, INMET e Open-Meteo.</div></div>
 
@@ -603,7 +607,23 @@ function tourMostra(){
 }
 function tourAbre(){tp=0;$('#tour').hidden=false;document.body.classList.add('touring');tourMostra();$('#tProx').focus()}
 function tourFecha(){$('#tour').hidden=true;document.body.classList.remove('touring');tEl&&tEl.classList.remove('tour-on');try{localStorage.setItem('tourVisto','1')}catch(e){};scrollTo({top:0})}
-$('#btnAjuda').onclick=tourAbre;$('#tFechar').onclick=tourFecha;
+$('#btnAjuda').onclick=tourAbre;
+/* ---------- botão Instalar app ---------- */
+(()=>{const b=$('#btnInstalar'),aj=$('#instAjuda');let ev=null;
+  const instalado=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(instalado)return;
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/i.test(ua),and=/Android/i.test(ua);
+  b.hidden=false;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
+  addEventListener('appinstalled',()=>{b.hidden=true;aj.hidden=true});
+  b.onclick=async()=>{
+    if(ev){ev.prompt();const r=await ev.userChoice;ev=null;if(r.outcome==='accepted'){b.hidden=true;aj.hidden=true}return}
+    aj.hidden=!aj.hidden;
+    aj.innerHTML=ios?'<b>No iPhone (Safari):</b><ol><li>Toque no botão <b>Compartilhar</b> (quadrado com seta para cima, embaixo da tela).</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>.</li></ol>'
+      :and?'<b>No Android (Chrome):</b><ol><li>Toque nos <b>3 pontinhos ⋮</b> no canto de cima.</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li>Confirme em <b>Instalar</b>.</li></ol>Se não aparecer, abra este link no <b>Google Chrome</b> (não no navegador do WhatsApp).'
+      :'<b>No computador (Chrome ou Edge):</b> clique no ícone de instalar na barra de endereço, ou nos 3 pontinhos e em <b>Instalar</b>.';
+  };
+})();$('#tFechar').onclick=tourFecha;
 $('#tProx').onclick=()=>{if(tp<PASSOS.length-1){tp++;tourMostra()}else tourFecha()};
 $('#tVoltar').onclick=()=>{if(tp>0){tp--;tourMostra()}};
 document.addEventListener('keydown',e=>{if($('#tour').hidden)return;if(e.key==='Escape')tourFecha();if(e.key==='ArrowRight')$('#tProx').click();if(e.key==='ArrowLeft')$('#tVoltar').click()});
