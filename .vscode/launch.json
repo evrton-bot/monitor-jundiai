@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Rodar painel (servidor.py)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/servidor.py",
+      "console": "integratedTerminal"
+    }
+  ]
+}

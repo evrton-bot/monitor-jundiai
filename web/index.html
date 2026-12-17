@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chuvas e rios em Jundiaí</title>
+<meta name="claude:search" content="Painel de monitoramento em tempo real de chuva e nível de rios de uma cidade. Mostra pluviômetros num mapa, acumulados de 1, 24 e 72 horas, gráfico do nível do rio com faixas de alerta, previsão de chuva hora a hora e avisos meteorológicos. Lembra uma sala de situação de Defesa Civil.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b3a5b">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1620);--ink:light-dark(#0d1b26,#e8f0f6);--mute:light-dark(#4d5f6d,#9fb2c1);
+--band:#0b3a5b;--band2:light-dark(#e9f2f8,#112434);--line:light-dark(#d8e2ea,#24394b);--grid:light-dark(#e7edf2,#1d3040);
+--rain:light-dark(#2370cd,#519ced);--rainsoft:light-dark(#b6d5f8,#1b4a80);--river:light-dark(#0e7c86,#3cc0c9);
+--ok:#0aac23;--warn:#fbb315;--ser:#f18a59;--crit:#dc3c3d;--card:light-dark(#ffffff,#0f1e2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,48px);font-weight:700}
+h2{font-size:clamp(24px,3.2vw,32px);font-weight:700;margin-bottom:6px}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,28px)}
+header{background:var(--band);color:#fff;padding:22px 0 20px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+header .sub{color:#c9dceb;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;display:inline-flex;gap:6px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.banner{background:var(--warn);color:#0b0b0b;font-size:14px;padding:8px 0}
+.status{padding:18px 0;border-bottom:1px solid var(--line)}
+.status .wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.lvl{display:inline-flex;align-items:center;gap:8px;font:700 20px "Barlow Semi Condensed",sans-serif;padding:6px 14px;border-radius:8px;color:#fff}
+.lvl svg{width:20px;height:20px}
+.lvl[data-n="0"]{background:#0a7d1c}.lvl[data-n="1"]{background:var(--warn);color:#0b0b0b}.lvl[data-n="2"]{background:var(--crit)}
+.top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;padding:22px 0}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--band2);border-radius:12px;padding:10px;position:relative}
+#mapa{width:100%;height:auto;display:block;aspect-ratio:4/3}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.kpi{border-top:3px solid var(--rain);padding:10px 2px 4px}
+.kpi.rio{border-color:var(--river)}
+.kpi .l{font-size:14px;color:var(--mute)}
+.kpi .big{font-size:clamp(34px,4.6vw,46px);font-weight:700;margin:2px 0}
+.kpi .big small{font-size:18px;font-weight:600;color:var(--mute);margin-left:3px}
+.kpi .s{font-size:14px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:1px 8px;border-radius:5px;white-space:nowrap}
+.tag[data-n="0"]{background:light-dark(#e3f5e6,#123b1a);color:light-dark(#006c10,#53c556)}
+.tag[data-n="1"]{background:var(--warn);color:#0b0b0b}
+.tag[data-n="2"]{background:var(--crit);color:#fff}
+.tag[data-n="-1"]{background:var(--band2);color:var(--mute)}
+section{padding:26px 0;border-top:1px solid var(--line)}
+section.alt{background:var(--band2);border-top:0}
+.lead{color:var(--mute);max-width:70ch;margin-bottom:14px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:20px}
+.chart{background:var(--card);border-radius:10px;padding:14px 14px 8px;position:relative}
+section.alt .chart{box-shadow:0 0 0 1px var(--line)}
+.chart h3{font-size:20px;margin-bottom:2px}
+.chart svg{width:100%;height:240px;display:block;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .1s;z-index:3}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+th button{all:unset;cursor:pointer;min-height:32px}
+th button:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:8px;border-radius:0 4px 4px 0;background:var(--rain);min-width:2px}
+.barcell{width:26%}
+.avisos{display:grid;gap:10px}
+.aviso{background:var(--card);border-left:5px solid var(--warn);padding:12px 14px;border-radius:6px}
+.fontes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.fonte{border-top:3px solid var(--band);padding-top:8px}
+.fonte h3{font-size:19px}
+.fonte p{font-size:15px;color:var(--mute)}
+a{color:var(--rain)}
+details{margin-top:16px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.b{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--band);color:#fff;cursor:pointer;margin-top:8px}
+button.b:focus-visible{outline:3px solid var(--warn)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:16px}
+input{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px;min-height:0}
+.rioRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.rioRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rioRow p{grid-column:1/-1}}
+footer{padding:22px 0 40px;font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.barcell{width:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>Chuvas e rios em Jundiaí</h1><p class="sub" id="sub">Carregando dados…</p></div>
+  <div class="chips" id="chips"></div>
+</div></header>
+<div class="banner" id="banner" hidden><div class="wrap">Dados de exemplo para demonstração. Rodando o servidor no seu computador, o painel mostra os dados reais do CEMADEN, ANA, INMET e Open-Meteo.</div></div>
+
+<div class="status"><div class="wrap" id="status"></div></div>
+
+<div class="wrap top">
+  <div class="mapbox">
+    <svg id="mapa" viewBox="0 0 800 600" role="img" aria-label="Mapa dos pluviômetros e estações de rio"></svg>
+    <div class="tip" id="tipmapa"></div>
+    <p class="cap">Círculos são pluviômetros (tamanho e cor pela chuva de 24 h). Triângulos são réguas de rio. Traçado do Rio Jundiaí aproximado.</p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</div>
+
+<section class="alt"><div class="wrap">
+  <h2 id="rioTitulo">Nível dos rios nas últimas 48 horas</h2>
+  <p class="lead" id="rioLead">Amarelo: nível alto, ainda dentro da calha. Vermelho: transbordou. Linhas tracejadas marcam essas cotas. Intervalos sem leitura (servidor desligado) ficam em branco.</p>
+  <div class="charts" id="rios"></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Pluviômetros</h2>
+  <p class="lead">Chuva acumulada em cada estação. Clique no cabeçalho para ordenar.</p>
+  <table class="stack" id="tab"><thead><tr>
+    <th><button data-k="nome">Estação</button></th><th><button data-k="fonte">Fonte</button></th>
+    <th class="n"><button data-k="mm1h">1 h</button></th><th class="n"><button data-k="mm24h">24 h ▾</button></th>
+    <th class="n"><button data-k="mm72h">72 h</button></th><th class="barcell">24 h</th><th>Situação</th><th>Leitura</th>
+  </tr></thead><tbody></tbody></table>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2 id="prevTitulo">Previsão de chuva</h2>
+  <p class="lead">Chuva por hora (mm) prevista para Jundiaí pelo Open-Meteo. As últimas 24 h aparecem mais claras.</p>
+  <div class="chart"><svg id="prev"></svg><div class="tip" id="tipprev"></div></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Alertas oficiais (CEMADEN e INMET)</h2>
+  <div class="avisos" id="avisos"></div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>De onde vêm os dados</h2>
+  <div class="fontes">
+    <div class="fonte"><h3>CEMADEN</h3><p>Pluviômetros automáticos. Mesmos dados do <a href="https://www.gov.br/cemaden/pt-br/assuntos/mapa-interativo">Mapa Interativo</a>, sem cadastro. Horários em UTC, convertidos para Brasília.</p></div>
+    <div class="fonte"><h3>ANA Telemetria</h3><p>Nível (cota), vazão e chuva das estações telemétricas a até 20 km do centro. Serviço público ServiceANA.</p></div>
+    <div class="fonte"><h3>INMET</h3><p>Avisos meteorológicos ativos que citam Jundiaí. Dados públicos e gratuitos.</p></div>
+    <div class="fonte"><h3>Open-Meteo</h3><p>Previsão hora a hora (modelos globais), aberta e sem chave. O Climatempo pode entrar depois, com contrato.</p></div>
+    <div class="fonte"><h3>SP Águas</h3><p>Pluviômetros e réguas de rio do <a href="https://cth.daee.sp.gov.br/sibh/">SIBH</a> (inclui postos de outros órgãos). O histórico do nível vai se formando a cada coleta.</p></div>
+  </div>
+  <details><summary>Colar dados de /api/dados para testar</summary>
+    <textarea id="cola" aria-label="JSON de dados"></textarea>
+    <button class="b" id="aplicar">Mostrar estes dados</button> <span id="colaMsg" class="cap"></span>
+  </details>
+</div></section>
+
+<section id="cfg" hidden><div class="wrap">
+  <h2>Configurar alertas</h2>
+  <p class="lead">Só aparece no próprio computador. Os alertas chegam no seu WhatsApp quando um rio fica alto ou transborda, ou quando a chuva passa dos limites. Usa o serviço gratuito CallMeBot.</p>
+  <ol class="lead" style="padding-left:20px">
+    <li>Salve no celular o contato do CallMeBot indicado em <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/">callmebot.com</a> (hoje: <b>+34 694 29 84 96</b>).</li>
+    <li>Mande para ele, pelo WhatsApp: <b>I allow callmebot to send me messages</b></li>
+    <li>Ele responde com a sua <b>apikey</b>. Coloque abaixo, junto com o seu número com DDI e DDD (ex.: +5511999998888).</li>
+  </ol>
+  <div class="form">
+    <label>Seu WhatsApp<input id="fTel" inputmode="tel" placeholder="+5511999998888"></label>
+    <label>apikey do CallMeBot<input id="fKey" autocomplete="off"></label>
+    <label>Link do painel no celular (opcional)<input id="fLink" placeholder="http://192.168.0.10:8080"></label>
+    <label class="chk"><input type="checkbox" id="fAtivo"> Enviar alertas automáticos</label>
+  </div>
+  <h3 style="margin:18px 0 6px;font-size:20px">Cotas das réguas (em metros)</h3>
+  <div id="fRios"></div>
+  <button class="b" id="fSalvar">Salvar</button> <button class="b" id="fTeste" style="background:var(--river)">Enviar mensagem de teste</button>
+  <p class="cap" id="fMsg" role="status"></p>
+</div></section>
+
+<footer><div class="wrap">Limites de chuva e de rio são configuráveis em config.json. As cotas oficiais dos rios devem vir da Defesa Civil de Jundiaí. Dados brutos, sem validação dos órgãos. Fontes: SP Águas (SIBH), rede observacional CEMADEN/MCTI, INMET, ANA e Open-Meteo. Os alertas aqui replicam os oficiais e não substituem os avisos da Defesa Civil (SMS 40199).</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=1)=>v==null||isNaN(v)?'–':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const hora=iso=>{if(!iso)return'–';const t=new Date(iso);return isNaN(t)?esc(iso):t.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+const NOMES=['Normal','Atenção','Alerta'];
+const ICON=['<svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+ '<svg viewBox="0 0 20 20"><path d="M10 3l8 14H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8v4m0 2.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 5.5v6m0 2.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'];
+const COR=['#0aac23','#fbb315','#dc3c3d'];
+const tag=n=>n<0?'<span class="tag" data-n="-1">Sem limite</span>':`<span class="tag" data-n="${n}">${NOMES[n]}</span>`;
+
+let D=null,ordem={k:'mm24h',d:-1};
+
+function nivelChuva(p,L){let n=0;for(const k of['mm1h','mm24h','mm72h']){const v=p[k],l=L?.[k];if(v==null||!l)continue;if(v>=l.alerta)n=2;else if(v>=l.atencao)n=Math.max(n,1)}return n}
+function nivelRio(r){const l=r.limites;if(!l||r.nivel_cm==null)return-1;const al=l.alto??l.atencao,tr=l.transbordo??l.alerta;if(tr!=null&&r.nivel_cm>=tr)return 2;if(al!=null&&r.nivel_cm>=al)return 1;return 0}
+const NOMES_RIO=['Normal','Nível alto','Transbordou'];
+const tagRio=n=>n<0?'<span class="tag" data-n="-1">Sem cota definida</span>':`<span class="tag" data-n="${n}">${NOMES_RIO[n]}</span>`;
+
+/* ---------- dados de exemplo ---------- */
+function exemplo(){
+  const now=new Date();now.setMinutes(Math.floor(now.getMinutes()/10)*10,0,0);
+  const iso=t=>{const z=new Date(t.getTime()-3*3600e3);return z.toISOString().slice(0,16)+'-03:00'};
+  const est=[['Centro',-23.1857,-46.8978,4.2,38.6,52.1],['Vila Arens',-23.2003,-46.8741,6.8,44.9,61.3],['Eloy Chaves',-23.1612,-46.9531,1.4,22.3,30.8],
+   ['Medeiros',-23.1489,-46.9134,2.2,27.5,35.0],['Jardim Tamoio',-23.2142,-46.9062,9.6,57.2,74.4],['Ivoturucaia',-23.1206,-46.8588,0.6,15.8,21.2],
+   ['Vila Hortolândia',-23.1731,-46.8689,3.1,33.4,46.9],['Várzea Paulista',-23.2114,-46.8283,7.4,49.1,66.0],['Campo Limpo Paulista',-23.2066,-46.7843,5.0,41.7,58.2]];
+  const pluviometros=est.map(([n,la,lo,a,b,c],i)=>({id:'ex'+i,nome:n,cidade:i>6?n:'Jundiaí',fonte:'CEMADEN',lat:la,lon:lo,mm1h:a,mm6h:a*3.1,mm24h:b,mm72h:c,observado:iso(new Date(now-10*60e3))}));
+  const serie=(base,pico,atraso)=>{const s=[];for(let i=192;i>=0;i--){const t=new Date(now-i*15*60e3),h=i/4;const onda=pico*Math.exp(-(((h-atraso)/7)**2));s.push([iso(t),Math.round(base+onda+Math.sin(i/9)*3)])}return s};
+  const rios=[
+    {codigo:'EX01',nome:'Rio Jundiaí · Vila Graff',rio:'Rio Jundiaí',fonte:'CEMADEN',lat:-23.1935,lon:-46.8901,limites:{atencao:250,alerta:320,transbordo:400},serie:serie(120,165,9)},
+    {codigo:'EX02',nome:'Rio Jundiaí-Mirim · Ponte Alta',rio:'Rio Jundiaí-Mirim',fonte:'ANA / SP Águas',lat:-23.1351,lon:-46.8963,limites:{atencao:180,alerta:240,transbordo:300},serie:serie(70,85,12)},
+    {codigo:'EX03',nome:'Rio Jundiaí · Várzea Paulista',rio:'Rio Jundiaí',fonte:'ANA / SP Águas',lat:-23.2121,lon:-46.8352,limites:{atencao:230,alerta:300,transbordo:380},serie:serie(105,120,7)}];
+  for(const r of rios){const u=r.serie.at(-1);r.nivel_cm=u[1];r.observado=u[0];r.vazao=null}
+  const horas=[],chuva_mm=[],prob=[];
+  for(let i=-24;i<48;i++){const t=new Date(now);t.setMinutes(0);t.setHours(t.getHours()+i);horas.push(iso(t).slice(0,16));
+    const v=Math.max(0,(i>-14&&i<-4?3.8*Math.exp(-(((i+9)/3)**2)):0)+(i>14&&i<26?6.5*Math.exp(-(((i-19)/2.5)**2)):0));chuva_mm.push(+v.toFixed(1));prob.push(Math.min(95,Math.round(10+v*14)))}
+  return {exemplo:true,atualizado:iso(now),cidade:'Jundiaí',centro:{lat:-23.1864,lon:-46.8842},
+    limites_chuva:{mm1h:{atencao:10,alerta:30},mm24h:{atencao:50,alerta:80},mm72h:{atencao:100,alerta:150}},
+    fontes:[{nome:'CEMADEN',ok:true,msg:'exemplo'},{nome:'ANA',ok:true,msg:'exemplo'},{nome:'INMET',ok:true,msg:'exemplo'},{nome:'Open-Meteo',ok:true,msg:'exemplo'}],
+    pluviometros,rios,previsao:{horas,chuva_mm,prob},
+    avisos:[{titulo:'Tempestade',severidade:'Perigo potencial',inicio:'hoje 14:00',fim:'amanhã 10:00',riscos:'Chuva entre 20 e 30 mm/h ou até 50 mm/dia, ventos de 40 a 60 km/h. Baixo risco de alagamentos e queda de árvores.'}]};
+}
+
+/* ---------- cabeçalho e situação ---------- */
+function cabecalho(){
+  $('#sub').textContent=`Atualizado ${hora(D.atualizado)} · ${D.pluviometros.length} pluviômetros · ${D.rios.length} réguas de rio`;
+  $('#chips').innerHTML=(D.fontes||[]).map(f=>`<span class="chip" title="${esc(f.msg)}"><span class="dot" style="background:${f.ok?COR[0]:COR[2]}"></span>${esc(f.nome)}${f.ok?'':' indisponível'}</span>`).join('');
+  $('#banner').hidden=!D.exemplo;
+  const nc=Math.max(0,...D.pluviometros.map(p=>nivelChuva(p,D.limites_chuva)));
+  const nr=Math.max(0,...D.rios.map(nivelRio));
+  const n=Math.max(nc,nr);
+  if(!D.pluviometros.length&&!D.rios.length){$('#status').innerHTML='<span class="lvl" data-n="1">'+ICON[1]+'Sem dados</span><p>Nenhum pluviômetro ou régua respondeu. A situação não pode ser avaliada.</p>';return}
+  const motivo=n===0?'Chuva e rios dentro do normal.':[nc>0?`chuva em nível de ${NOMES[nc].toLowerCase()}`:'',nr>0?(nr===2?'rio transbordou':'rio com nível alto'):''].filter(Boolean).join(' e ');
+  $('#status').innerHTML=`<span class="lvl" data-n="${n}">${ICON[n]}${NOMES[n]}</span><p>${esc(motivo.charAt(0).toUpperCase()+motivo.slice(1))}${n>0?'. Acompanhe a Defesa Civil (199).':''}</p>`;
+}
+
+/* ---------- indicadores ---------- */
+function kpis(){
+  const mx=k=>D.pluviometros.filter(p=>p[k]!=null).sort((a,b)=>b[k]-a[k])[0];
+  const box=(k,l)=>{const p=mx(k);const L=D.limites_chuva?.[k];const n=p&&L?(p[k]>=L.alerta?2:p[k]>=L.atencao?1:0):-1;
+    return `<div class="kpi"><p class="l">Maior chuva em ${l}</p><p class="big">${fmt(p?.[k])}<small>mm</small></p><p class="s">${esc(p?.nome||'sem dados')} ${p?tag(n):''}</p></div>`};
+  const r=D.rios.find(x=>x.tipo!=='cota')||D.rios[0];let rio='<div class="kpi rio"><p class="l">Nível do rio</p><p class="big">–</p><p class="s">Nenhuma régua encontrada</p></div>';
+  if(r){const s=r.serie||[];const ant=s.length>4?s[s.length-5][1]:null;const dv=ant!=null?r.nivel_cm-ant:null;
+    rio=`<div class="kpi rio"><p class="l">Nível · ${esc(r.nome)}</p><p class="big">${fmt(r.nivel_cm/100,2)}<small>m</small></p><p class="s">${dv==null?'':(dv>0?'▲ subiu ':dv<0?'▼ desceu ':'estável ')+(dv?fmt(Math.abs(dv),0)+' cm na última hora ':'')}${tagRio(nivelRio(r))}</p></div>`}
+  let prev='';const P=D.previsao;
+  if(P){const ag=Date.now();let soma=0,pm=0;P.horas.forEach((h,i)=>{const t=new Date(h);if(t>=ag-3600e3&&t<ag+24*3600e3){soma+=P.chuva_mm[i]||0;pm=Math.max(pm,P.prob[i]||0)}});
+    prev=`<div class="kpi"><p class="l">Previsão próximas 24 h</p><p class="big">${fmt(soma)}<small>mm</small></p><p class="s">Chance máxima de chuva ${fmt(pm,0)}%</p></div>`}
+  $('#kpis').innerHTML=box('mm1h','1 hora')+box('mm24h','24 horas')+box('mm72h','72 horas')+rio+prev;
+}
+
+/* ---------- mapa ---------- */
+const RIO_JUNDIAI=[[-23.232,-46.742],[-23.212,-46.790],[-23.214,-46.826],[-23.204,-46.858],[-23.194,-46.889],[-23.183,-46.925],[-23.170,-46.965],[-23.150,-47.010],[-23.140,-47.050]];
+const RIO_MIRIM=[[-23.085,-46.820],[-23.110,-46.858],[-23.135,-46.893],[-23.160,-46.898],[-23.183,-46.905]];
+function mapa(){
+  const svg=$('#mapa'),W=800,H=600,c=D.centro||{lat:-23.1864,lon:-46.8842};
+  const pts=[...D.pluviometros,...D.rios].filter(p=>p.lat!=null&&p.lon!=null);
+  let km=12;for(const p of pts){km=Math.max(km,Math.abs(p.lat-c.lat)*111+2,Math.abs(p.lon-c.lon)*102*0.75+2)}
+  const s=(H/2-30)/km;
+  const X=lon=>W/2+(lon-c.lon)*102*s, Y=lat=>H/2-(lat-c.lat)*111*s;
+  const path=a=>'M'+a.map(([la,lo])=>X(lo).toFixed(1)+','+Y(la).toFixed(1)).join('L');
+  const grade=[];for(let k=-30;k<=30;k+=5){grade.push(`<line x1="${W/2+k*s}" y1="0" x2="${W/2+k*s}" y2="${H}"/><line x1="0" y1="${H/2+k*s}" x2="${W}" y2="${H/2+k*s}"/>`)}
+  const L=D.limites_chuva;const maxmm=Math.max(10,...D.pluviometros.map(p=>p.mm24h||0));
+  const circ=D.pluviometros.filter(p=>p.lat!=null).map((p,i)=>{const n=nivelChuva(p,L);const r=8+16*Math.sqrt((p.mm24h||0)/maxmm);
+    return `<g class="pt" data-i="p${i}" tabindex="0"><circle cx="${X(p.lon)}" cy="${Y(p.lat)}" r="${r}" fill="var(--rain)" fill-opacity="${.35+.5*((p.mm24h||0)/maxmm)}" stroke="${n?COR[n]:'var(--bg)'}" stroke-width="${n?4:2}"/><text x="${X(p.lon)}" y="${Y(p.lat)-r-5}" text-anchor="middle" font-size="15" fill="var(--ink)">${fmt(p.mm24h,0)}</text></g>`}).join('');
+  const tri=D.rios.filter(r=>r.lat!=null).map((r,i)=>{const x=X(r.lon),y=Y(r.lat),n=nivelRio(r);
+    return `<g class="pt" data-i="r${i}" tabindex="0"><path d="M${x},${y-13}L${x+12},${y+9}L${x-12},${y+9}Z" fill="var(--river)" stroke="${n>0?COR[n]:'var(--bg)'}" stroke-width="3"/></g>`}).join('');
+  svg.innerHTML=`<g stroke="var(--grid)" stroke-width="1">${grade.join('')}</g>
+   <path d="${path(RIO_JUNDIAI)}" fill="none" stroke="var(--river)" stroke-width="5" stroke-opacity=".55" stroke-linecap="round"/>
+   <path d="${path(RIO_MIRIM)}" fill="none" stroke="var(--river)" stroke-width="3.5" stroke-opacity=".5" stroke-linecap="round"/>
+   <text x="${X(-47.0)}" y="${Y(-23.162)+24}" font-size="15" fill="var(--river)" font-weight="600">Rio Jundiaí</text>
+   <text x="${X(-46.875)+8}" y="${Y(-23.105)}" font-size="14" fill="var(--river)" font-weight="600">Jundiaí-Mirim</text>
+   <circle cx="${W/2}" cy="${H/2}" r="5" fill="var(--ink)"/><text x="${W/2+9}" y="${H/2+18}" font-size="14" fill="var(--mute)">Centro</text>
+   ${circ}${tri}
+   <g transform="translate(20,${H-22})"><line x1="0" x2="${5*s}" stroke="var(--ink)" stroke-width="2"/><text x="0" y="-6" font-size="13" fill="var(--mute)">5 km</text></g>
+   <text x="${W-20}" y="30" text-anchor="end" font-size="16" fill="var(--mute)" font-weight="600">N ↑</text>`;
+  const tip=$('#tipmapa'),box=svg.closest('.mapbox');
+  const mostra=g=>{const id=g.dataset.i,o=id[0]==='p'?D.pluviometros.filter(p=>p.lat!=null)[+id.slice(1)]:D.rios.filter(r=>r.lat!=null)[+id.slice(1)];
+    tip.innerHTML=id[0]==='p'?`<b>${esc(o.nome)}</b><br>1 h ${fmt(o.mm1h)} · 24 h ${fmt(o.mm24h)} · 72 h ${fmt(o.mm72h)} mm<br>${hora(o.observado)}`:`<b>${esc(o.nome)}</b><br>Nível ${fmt(o.nivel_cm/100,2)} m · ${hora(o.observado)}`;
+    const b=g.getBoundingClientRect(),bb=box.getBoundingClientRect();tip.style.left=Math.min(bb.width-tip.offsetWidth-6,Math.max(6,b.left-bb.left+b.width/2-tip.offsetWidth/2))+'px';tip.style.top=(b.top-bb.top-tip.offsetHeight-8)+'px';tip.style.opacity=1};
+  svg.querySelectorAll('.pt').forEach(g=>{g.style.cursor='pointer';g.onmouseenter=g.onfocus=()=>mostra(g);g.onmouseleave=g.onblur=()=>tip.style.opacity=0});
+}
+
+/* ---------- gráfico de linha do rio ---------- */
+function graficoRio(el,r){
+  const svg=el.querySelector('svg'),tip=el.querySelector('.tip');
+  const draw=()=>{
+    const W=svg.clientWidth||600,H=240,m={l:44,r:12,t:12,b:26};
+    const s=(r.serie||[]).map(([t,v])=>[new Date(t).getTime(),v]).filter(a=>!isNaN(a[0])&&a[1]!=null);
+    if(s.length<2){svg.innerHTML=`<text x="10" y="40" fill="var(--mute)">Sem série suficiente</text>`;return}
+    const l=r.limites||{};const vals=s.map(a=>a[1]).concat([l.atencao,l.alerta,l.transbordo].filter(v=>v!=null));
+    const cota=r.tipo==='cota';const vmin=Math.min(...vals),vmax=Math.max(...vals);const lo=cota?Math.floor((vmin-20)/10)*10:0,hi=cota?Math.ceil((vmax+20)/10)*10:vmax*1.08;const t0=s[0][0],t1=s.at(-1)[0];
+    const X=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),Y=v=>m.t+(1-(v-lo)/(hi-lo))*(H-m.t-m.b);
+    const ty=[];const st=cota?((hi-lo)>80?20:10):(hi>400?100:50);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)ty.push(`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v/100,1)}</text>`);
+    const tx=[];const d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime()+3600e3;t<=t1;t+=3600e3){const d=new Date(t);if(d.getHours()%12)continue;tx.push(`<text x="${X(t)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${d.getHours()===0?d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'12h'}</text>`)}
+    const lim=[['alto','Nível alto',COR[1]],['atencao','Nível alto',COR[1]],['transbordo','Transbordo',COR[2]]].filter(([k])=>l[k]!=null&&!(k==='atencao'&&l.alto!=null)).map(([k,n,c])=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(l[k])}" y2="${Y(l[k])}" stroke="${c}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-m.r}" y="${Y(l[k])-5}" text-anchor="end" font-size="12" fill="var(--ink)">${n} ${fmt(l[k]/100,2)} m</text>`);
+    const d=s.map(([t,v],i)=>(i&&t-s[i-1][0]<=45*60e3?'L':'M')+X(t).toFixed(1)+','+Y(v).toFixed(1)).join('');
+    const u=s.at(-1);
+    svg.innerHTML=`${ty.join('')}<line x1="${m.l}" x2="${W-m.r}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="var(--line)"/>${tx.join('')}${lim.join('')}
+      <path d="${d}" fill="none" stroke="var(--river)" stroke-width="2"/>
+      <circle cx="${X(u[0])}" cy="${Y(u[1])}" r="5" fill="var(--river)" stroke="var(--card)" stroke-width="2"/>
+      <text x="${m.l-6}" y="${m.t-2}" text-anchor="end" font-size="11" fill="var(--mute)">m</text>
+      <line id="cx" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" opacity="0"/><circle id="cp" r="5" fill="var(--river)" opacity="0"/>
+      <rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent" id="hit"/>`;
+    const hit=svg.querySelector('#hit'),cx=svg.querySelector('#cx'),cp=svg.querySelector('#cp');
+    hit.onmousemove=e=>{const b=svg.getBoundingClientRect(),x=e.clientX-b.left,t=t0+(x-m.l)/(W-m.l-m.r)*(t1-t0);
+      let best=s[0];for(const p of s)if(Math.abs(p[0]-t)<Math.abs(best[0]-t))best=p;
+      cx.setAttribute('x1',X(best[0]));cx.setAttribute('x2',X(best[0]));cx.setAttribute('opacity',.6);cp.setAttribute('cx',X(best[0]));cp.setAttribute('cy',Y(best[1]));cp.setAttribute('opacity',1);
+      tip.innerHTML=`${hora(new Date(best[0]).toISOString())}<br><b>${fmt(best[1]/100,2)} m</b>`;tip.style.opacity=1;
+      tip.style.left=Math.min(b.width-tip.offsetWidth,Math.max(0,X(best[0])+14-(X(best[0])>b.width/2?tip.offsetWidth+28:0)))+'px';tip.style.top=(Y(best[1])+20)+'px'};
+    hit.onmouseleave=()=>{tip.style.opacity=0;cx.setAttribute('opacity',0);cp.setAttribute('opacity',0)};
+  };
+  const ro=new ResizeObserver(draw);ro.observe(svg);
+}
+function rios(){
+  const box=$('#rios');
+  if(!D.rios.length){box.innerHTML='<p class="lead">Nenhuma régua de rio encontrada pelas fontes ativas. Adicione códigos de estação em config.json (ana_estacoes_fixas).</p>';return}
+  box.innerHTML=D.rios.map((r,i)=>`<div class="chart" id="rio${i}"><h3>${esc(r.nome)}</h3><p class="cap" style="margin:0 0 6px">${esc(r.rio)} · ${esc(r.fonte)} · ${r.tipo==='cota'?'cota (altitude da água)':'altura da régua'} agora ${fmt(r.nivel_cm/100,2)} m ${tagRio(nivelRio(r))}</p><svg role="img" aria-label="Nível de ${esc(r.nome)} nas últimas 48 horas"></svg><div class="tip"></div></div>`).join('');
+  D.rios.forEach((r,i)=>graficoRio($('#rio'+i),r));
+}
+
+/* ---------- tabela ---------- */
+function tabela(){
+  const L=D.limites_chuva,k=ordem.k;const mx=Math.max(1,...D.pluviometros.map(p=>p.mm24h||0));
+  const rows=[...D.pluviometros].sort((a,b)=>{const x=a[k],y=b[k];if(typeof x==='string'||typeof y==='string')return String(x).localeCompare(String(y))*ordem.d;return((x??-1)-(y??-1))*ordem.d});
+  $('#tab tbody').innerHTML=rows.map(p=>`<tr><td>${esc(p.nome)}${p.cidade&&p.cidade!=='Jundiaí'&&p.cidade!==p.nome?` <span class="cap">${esc(p.cidade)}</span>`:''}</td><td>${esc(p.fonte)}</td><td class="n">${fmt(p.mm1h)}</td><td class="n"><b>${fmt(p.mm24h)}</b></td><td class="n">${fmt(p.mm72h)}</td><td class="barcell"><div class="bar" style="width:${100*(p.mm24h||0)/mx}%"></div></td><td>${tag(nivelChuva(p,L))}</td><td>${hora(p.observado)}</td></tr>`).join('')||'<tr><td colspan="8">Nenhum pluviômetro encontrado.</td></tr>';
+  document.querySelectorAll('#tab th button').forEach(b=>{const base=b.textContent.replace(/ [▾▴]$/,'');b.textContent=base+(b.dataset.k===k?(ordem.d<0?' ▾':' ▴'):'')});
+}
+document.querySelectorAll('#tab th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;ordem=ordem.k===k?{k,d:-ordem.d}:{k,d:typeof D.pluviometros[0]?.[k]==='string'?1:-1};tabela()});
+
+/* ---------- previsão ---------- */
+function previsao(){
+  const svg=$('#prev'),tip=$('#tipprev'),P=D.previsao;
+  if(!P){svg.innerHTML='<text x="10" y="40" fill="var(--mute)">Previsão indisponível</text>';return}
+  const draw=()=>{
+    const W=svg.clientWidth||700,H=240,m={l:36,r:10,t:14,b:26},n=P.horas.length,ag=Date.now();
+    const hi=Math.max(2,...P.chuva_mm.map(v=>v||0))*1.15,bw=(W-m.l-m.r)/n;
+    const Y=v=>m.t+(1-v/hi)*(H-m.t-m.b);
+    const gy=[];const st=hi>20?10:hi>8?4:1;for(let v=0;v<=hi;v+=st)gy.push(`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`);
+    let agoraX=null;
+    const bars=P.horas.map((h,i)=>{const t=new Date(h),v=P.chuva_mm[i]||0,x=m.l+i*bw;if(agoraX==null&&t.getTime()>ag-3600e3)agoraX=x;
+      const passado=t.getTime()<ag-3600e3;const lbl=t.getHours()===0?`<text x="${x}" y="${H-6}" font-size="12" fill="var(--mute)">${t.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit'})}</text>`:'';
+      const hgt=Y(0)-Y(v);
+      return `${lbl}${v>0?`<path d="M${x+1},${Y(0)}V${Y(v)+Math.min(3,hgt)}q0,-${Math.min(3,hgt)} ${Math.min(3,hgt)},-${Math.min(3,hgt)}H${x+bw-1-Math.min(3,hgt)}q${Math.min(3,hgt)},0 ${Math.min(3,hgt)},${Math.min(3,hgt)}V${Y(0)}Z" fill="${passado?'var(--rainsoft)':'var(--rain)'}"/>`:''}<rect class="h" data-i="${i}" x="${x}" y="${m.t}" width="${bw}" height="${H-m.t-m.b}" fill="transparent"/>`}).join('');
+    svg.innerHTML=`${gy.join('')}<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${bars}
+      ${agoraX!=null?`<line x1="${agoraX}" x2="${agoraX}" y1="${m.t}" y2="${Y(0)}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${agoraX+4}" y="${m.t+10}" font-size="12" fill="var(--ink)">agora</text>`:''}
+      <text x="${m.l-6}" y="${m.t-3}" text-anchor="end" font-size="11" fill="var(--mute)">mm</text>`;
+    svg.querySelectorAll('.h').forEach(r=>{r.onmouseenter=()=>{const i=+r.dataset.i,t=new Date(P.horas[i]);
+      tip.innerHTML=`${t.toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'})}<br><b>${fmt(P.chuva_mm[i])} mm</b> · chance ${fmt(P.prob[i],0)}%`;tip.style.opacity=1;
+      const x=+r.getAttribute('x');tip.style.left=Math.min(W-tip.offsetWidth,Math.max(0,x-tip.offsetWidth/2+14))+'px';tip.style.top='10px'};r.onmouseleave=()=>tip.style.opacity=0});
+  };
+  if(!svg._ro){svg._ro=new ResizeObserver(()=>svg._draw&&svg._draw());svg._ro.observe(svg)}
+  svg._draw=draw;draw();
+}
+
+function avisos(){
+  const lista=[];
+  const dt=v=>{const t=new Date(String(v).replace(' ','T'));return isNaN(t)?String(v||''):t.toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+  for(const a of (D.avisos||[])){
+    const ch=[a.titulo,a.severidade,a.riscos].join('|');const u=lista.find(x=>x.ch===ch);
+    if(u){if(String(a.inicio)<String(u.inicio))u.inicio=a.inicio;if(String(a.fim)>String(u.fim))u.fim=a.fim}else lista.push({...a,ch});
+  }
+  const grav=sv=>/grande|muito alto|alto/i.test(sv)?2:/potencial|moderado/i.test(sv)?1:/perigo/i.test(sv)?2:1;
+  lista.sort((a,b)=>grav(b.severidade)-grav(a.severidade));
+  $('#avisos').innerHTML=lista.length?lista.map(a=>`<div class="aviso" style="border-left-color:${COR[grav(a.severidade)]}"><b>${a.fonte?esc(a.fonte)+' · ':''}${esc(a.titulo)}</b> ${a.severidade?`<span class="tag" data-n="${grav(a.severidade)}">${esc(a.severidade)}</span>`:''}<p class="cap">${esc(dt(a.inicio))}${a.fim?' até '+esc(dt(a.fim)):''}</p>${a.riscos?`<p style="margin-top:4px">${esc(String(a.riscos).replace(/^\[?['"]|['"]\]?$/g,''))}</p>`:''}</div>`).join(''):'<p class="lead">Nenhum alerta ativo do CEMADEN ou do INMET para Jundiaí.</p>';
+}
+
+function render(){cabecalho();kpis();mapa();rios();tabela();previsao();avisos()}
+
+async function carregar(){
+  let j=null;
+  for(const u of['api/dados','dados.json']){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)continue;const x=await r.json();if(x&&x.pluviometros){j=x;break}}catch(e){}}
+  if(j)D=j;else if(!D||D.exemplo)D=exemplo();
+  render();
+}
+
+/* ---------- configuração (só no próprio computador) ---------- */
+let CFGL=null;
+async function config(){
+  try{const r=await fetch('api/config',{cache:'no-store'});if(!r.ok)return;CFGL=await r.json()}catch(e){return}
+  if(!CFGL.local)return;
+  $('#cfg').hidden=false;const w=CFGL.whatsapp||{};
+  $('#fTel').value=w.telefone||'';$('#fKey').value=w.apikey||'';$('#fLink').value=w.link_painel||'';$('#fAtivo').checked=!!w.ativo;
+  formRios();
+}
+function formRios(){
+  if(!CFGL||!D)return;const L=CFGL.limites_rio_cm||{};
+  const rs=D.rios.filter(r=>r.tipo!=='cota');
+  $('#fRios').innerHTML=rs.length?rs.map(r=>{const p=r.codigo.replace(/^(SIBH|SPA)-/,'');const l=L[p]||{};const m=v=>v==null?'':(v/100).toFixed(2);
+    return `<div class="rioRow" data-p="${esc(p)}"><p><b>${esc(r.nome)}</b><br><span class="cap">agora ${fmt(r.nivel_cm/100,2)} m · régua ${esc(p)}</span></p><label>Nível alto (amarelo)<input inputmode="decimal" class="fA" value="${m(l.alto??l.atencao)}" placeholder="ex.: 3,50"></label><label>Transbordo (vermelho)<input inputmode="decimal" class="fT" value="${m(l.transbordo??l.alerta)}" placeholder="ex.: 4,50"></label></div>`}).join(''):'<p class="cap">Nenhuma régua com altura encontrada ainda.</p>';
+}
+const metros=v=>{v=String(v).trim().replace(',','.');if(!v)return null;const n=parseFloat(v);return isNaN(n)?null:Math.round(n*100)};
+$('#fSalvar').onclick=async()=>{
+  const lim={};document.querySelectorAll('.rioRow').forEach(d=>{lim[d.dataset.p]={alto:metros(d.querySelector('.fA').value),transbordo:metros(d.querySelector('.fT').value)}});
+  const body={whatsapp:{telefone:$('#fTel').value,apikey:$('#fKey').value,link_painel:$('#fLink').value,ativo:$('#fAtivo').checked},limites_rio_cm:lim};
+  try{const r=await fetch('api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+    $('#fMsg').textContent=j.ok?'Salvo. As cores e alertas já usam os novos valores.':'Não salvou: '+(j.erro||'');if(j.ok){await carregar();config()}}catch(e){$('#fMsg').textContent='Não salvou: o servidor está ligado?'}
+};
+$('#fTeste').onclick=async()=>{
+  $('#fMsg').textContent='Enviando… salve antes, se mudou o número ou a chave.';
+  try{const r=await fetch('api/teste-whatsapp',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const j=await r.json();
+    $('#fMsg').textContent=j.ok?'Mensagem enviada. Confira o WhatsApp (pode levar alguns segundos).':'Não enviou: '+(j.erro||'')}catch(e){$('#fMsg').textContent='Não enviou: o servidor está ligado?'}
+};
+$('#aplicar').onclick=()=>{try{const j=JSON.parse($('#cola').value);if(!Array.isArray(j.pluviometros))throw new Error('faltou a lista pluviometros');D=j;render();$('#colaMsg').textContent='Dados aplicados.'}catch(e){$('#colaMsg').textContent='Não consegui ler: '+e.message}};
+carregar().then(config);
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});setInterval(carregar,5*60e3);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+historico_*.csv
+__pycache__/
+diagnostico/
+web/dados.json

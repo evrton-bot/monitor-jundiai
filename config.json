@@ -1,0 +1,53 @@
+{
+  "cidade": "Jundiaí",
+  "uf": "SP",
+  "centro": {
+    "lat": -23.1864,
+    "lon": -46.8842
+  },
+  "raio_km": 20,
+  "intervalo_min": 10,
+  "porta": 8080,
+  "cemaden_direto": false,
+  "_cemaden_obs": "O CEMADEN recusa a conexão direta; os pluviômetros dele chegam pelo SP Águas (prefixos 3525904xxA). Mude para true para tentar direto.",
+  "cota_altimetrica_acima_de_cm": 10000,
+  "cemaden_municipios": [
+    "JUNDIAI",
+    "VARZEA PAULISTA",
+    "CAMPO LIMPO PAULISTA"
+  ],
+  "cemaden_codibge": [
+    "3525904"
+  ],
+  "ana_estacoes_fixas": [],
+  "ana_descobrir_automaticamente": true,
+  "limites_chuva_mm": {
+    "mm1h": {
+      "atencao": 10,
+      "alerta": 30
+    },
+    "mm24h": {
+      "atencao": 50,
+      "alerta": 80
+    },
+    "mm72h": {
+      "atencao": 100,
+      "alerta": 150
+    }
+  },
+  "limites_rio_cm": {
+    "_explicacao": "Por prefixo da régua, em centímetros: alto = amarelo, transbordo = vermelho. Ex.: \"3E-146\": {\"alto\": 350, \"transbordo\": 450}. Também dá para preencher pela tela 'Configurar alertas'.",
+    "3E-146": {
+      "alto": 254,
+      "transbordo": 374,
+      "_fonte": "Sala de Situação PCJ (SAISP), posto 745 Rio Jundiaí em Campo Limpo Paulista: atenção 2,54 m, alerta 2,94 m, emergência 3,34 m, extravasamento 3,74 m"
+    }
+  },
+  "whatsapp": {
+    "ativo": false,
+    "telefone": "",
+    "apikey": "",
+    "link_painel": "",
+    "_como": "Ative pela tela 'Configurar alertas' no painel (no próprio computador)."
+  }
+}

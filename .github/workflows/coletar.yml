@@ -1,0 +1,49 @@
+name: Coletar dados e publicar o app
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # a cada 10 min (o GitHub pode atrasar alguns minutos)
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["web/**", "servidor.py", "config.json", "coletar_nuvem.py"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: coleta
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Coletar
+        env:
+          CALLMEBOT_TELEFONE: ${{ secrets.CALLMEBOT_TELEFONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          LINK_PAINEL: ${{ vars.LINK_PAINEL }}
+        run: python coletar_nuvem.py
+      - name: Guardar histórico
+        run: |
+          git config user.name "coletor"
+          git config user.email "coletor@users.noreply.github.com"
+          git add estado.json
+          git diff --cached --quiet || git commit -m "estado [skip ci]"
+          git push || true
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4
